@@ -173,7 +173,7 @@ export async function runGenieAgent(
     let activeModel = llmCfg.model;
     const candidateModels =
       llmCfg.provider === 'gemini' && !process.env.LLM_MODEL
-        ? [llmCfg.model, 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
+        ? [llmCfg.model, 'gemini-flash-latest', 'gemini-3.8-flash']
         : [llmCfg.model];
 
     const openStream = async () => {
@@ -211,7 +211,12 @@ export async function runGenieAgent(
       let assistantText = '';
       const toolCallsMap = new Map<
         number,
-        { id: string; name: string; arguments: string }
+        {
+          id: string;
+          name: string;
+          arguments: string;
+          extra_content?: Record<string, unknown>;
+        }
       >();
 
       for await (const chunk of stream) {
@@ -219,7 +224,11 @@ export async function runGenieAgent(
           promptTokens += chunk.usage.prompt_tokens ?? 0;
           completionTokens += chunk.usage.completion_tokens ?? 0;
         }
-        const delta = chunk.choices?.[0]?.delta;
+        const delta = chunk.choices?.[0]?.delta as
+          | (OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta & {
+              extra_content?: Record<string, unknown>;
+            })
+          | undefined;
         if (!delta) continue;
 
         if (delta.content) {
@@ -228,7 +237,10 @@ export async function runGenieAgent(
         }
 
         if (delta.tool_calls) {
-          for (const tc of delta.tool_calls) {
+          for (const tcRaw of delta.tool_calls) {
+            const tc = tcRaw as typeof tcRaw & {
+              extra_content?: Record<string, unknown>;
+            };
             const existing = toolCallsMap.get(tc.index) ?? {
               id: tc.id || `call_${step}_${tc.index}`,
               name: '',
@@ -237,6 +249,13 @@ export async function runGenieAgent(
             if (tc.id) existing.id = tc.id;
             if (tc.function?.name) existing.name += tc.function.name;
             if (tc.function?.arguments) existing.arguments += tc.function.arguments;
+            // Preserve Gemini 3+ extra_content (e.g. google.thought_signature) for multi-turn tool calling
+            if (tc.extra_content) {
+              existing.extra_content = {
+                ...(existing.extra_content ?? {}),
+                ...tc.extra_content,
+              };
+            }
             toolCallsMap.set(tc.index, existing);
           }
         }
@@ -256,8 +275,9 @@ export async function runGenieAgent(
           id: c.id,
           type: 'function' as const,
           function: { name: c.name, arguments: c.arguments || '{}' },
+          ...(c.extra_content ? { extra_content: c.extra_content } : {}),
         })),
-      });
+      } as OpenAI.Chat.Completions.ChatCompletionMessageParam);
 
       for (const tc of pendingCalls) {
         let parsedArgs: Record<string, unknown> = {};
