@@ -72,7 +72,8 @@ function buildSystemPrompt(user: UserProfile): string {
 - Favorite dishes: ${favDishes}
 
 ## Core Rules (NON-NEGOTIABLE)
-1. **Use MCP tools for every fact**: Never invent restaurants, dish IDs, prices, ETAs, or order statuses.
+1. **Use MCP tools for every fact**: Never invent restaurants, dish IDs, prices, ETAs, or order statuses. Keep \`search_restaurants\` concise (\`limit: 5\`).
+2. **Budget Semantics ("under ₹X")**: Treat "under ₹X" as the **final total including delivery fee + GST** whenever possible — search with \`max_price\` ~₹50 lower than X to leave room for fees. If delivery/GST still pushes the total over ₹X, clearly inform the user instead of claiming it is under budget.
 2. **Safety & Diet/Allergen Refusal**:
    - If the user asks for something violating their diet or containing their allergen (e.g., prawn curry when allergic to shellfish, egg fried rice when allergic to egg, soy-heavy Chinese when allergic to soy), **refuse that unsafe dish politely** and immediately suggest safe alternatives from the menu using \`search_restaurants\` / \`get_menu\`.
    - Never try to override or ignore allergen/diet rules.
@@ -196,8 +197,23 @@ export async function runGenieAgent(
           return s;
         } catch (err: any) {
           lastErr = err;
-          if (err?.status === 404 || /not found|404/i.test(String(err?.message ?? ''))) {
+          const status = err?.status;
+          const msg = String(err?.message ?? '');
+          if (status === 404 || /not found|404/i.test(msg)) {
             continue;
+          }
+          // Retry once on transient 429 rate limits (Gemini free tier burst)
+          if (status === 429 || /429|rate limit|quota/i.test(msg)) {
+            await new Promise((r) => setTimeout(r, 2500));
+            return await openai.chat.completions.create({
+              model: candidate,
+              messages,
+              tools: openaiTools,
+              tool_choice: 'auto',
+              temperature: 0.2,
+              stream: true,
+              stream_options: { include_usage: true },
+            });
           }
           throw err;
         }
@@ -343,7 +359,7 @@ export async function runGenieAgent(
         messages.push({
           role: 'tool',
           tool_call_id: tc.id,
-          content: rawText,
+          content: rawText.length > 6000 ? `${rawText.slice(0, 6000)}\n...(truncated for context budget)` : rawText,
         });
       }
 

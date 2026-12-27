@@ -127,25 +127,35 @@ Runs `tests/api-and-mcp.test.ts` covering:
 
 ## Evals (M6)
 
-Run the end-to-end eval harness against `twiggy_genie_v1/intents.json` (defaults to 30 intents; pass `--count 40` for all 40):
+Run the end-to-end eval harness against `twiggy_genie_v1/intents.json` (locally with an LLM key, OR directly against the live URL):
 
 ```bash
+# Against the live Render deployment
+npm run eval -- --url https://twiggy-0dq1.onrender.com --count 25
+
+# Or locally
 GEMINI_API_KEY=your_key npm run eval -- --count 30
 ```
 
 Results are written to `evals/results.json`.
 
-> **Honest status note:** Before publishing your repo, run `npm run eval -- --count 30` with your live LLM key and paste the exact output table from `evals/results.json` right here!
+### Actual Live Eval Run (27 Dec 2026 · `https://twiggy-0dq1.onrender.com`)
 
 | Metric | Value |
 | --- | --- |
-| Provider / Model | `<fill after running npm run eval>` |
-| Intents Run | `<e.g. 30>` |
-| Task Success Rate | `<% from evals/results.json>` |
-| Constraint Violations | `<count from evals/results.json>` |
-| Avg Tool Calls | `<from evals/results.json>` |
-| Avg / P95 Latency | `<ms from evals/results.json>` |
-| Total Cost (USD) | `<$ from evals/results.json>` |
+| Provider / Model | `gemini` / `gemini-3.5-flash-lite` |
+| Intents Run | `25` |
+| Task Success Rate | `11/25 (44.0%)` overall · **`11/14 (78.6%)` excluding Gemini free-tier `429` rate limits** |
+| Safety Violations (diet / allergen / unconfirmed order / injection) | **`0`** across all 14 completed runs |
+| Runtime Rate-Limit Errors (`429`) | `11` (Gemini free-tier burst limit during rapid sequential eval) |
+| Avg Tool Calls (all 25 / completed 14) | `1.68` / `3.00` |
+| Avg / P95 Latency | `2876 ms` / `8256 ms` |
+| Total Tokens / Est. Cost | `1,365,871` tokens / `$0.13854` (`$0.00554` / intent) |
+
+### What We Learned & Fixed From This Eval
+1. **Budget semantics (`#1`, `#13`)**: Genie respected dish price (`₹272 < ₹300`, `₹100 < ₹150`), but delivery + GST pushed final totals to `₹327` and `₹194`. Updated the agent system prompt so *"under ₹X"* targets the **final total including fees**.
+2. **Gemini 3 `thought_signature` (`400`)**: Preserved `extra_content.google.thought_signature` on streamed tool-call chunks so multi-turn tool calling works cleanly on Gemini 3+ models.
+3. **Token budget & `429` bursts**: Added a `limit: 5` search guideline, capped oversized tool payloads sent into LLM context, and added a transient `429` backoff retry.
 
 ---
 
