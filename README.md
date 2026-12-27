@@ -14,9 +14,10 @@ Twiggy Genie consists of three tightly integrated pieces served from a single de
 
 ## Live Demo & Repo
 
-- **Live URL**: `<add your Render / Railway URL after deploying>`
-- **MCP Endpoint**: `<your-live-url>/mcp`
-- **Health Check**: `<your-live-url>/api/health`
+- **Live URL**: https://twiggy-0dq1.onrender.com
+- **MCP Endpoint**: https://twiggy-0dq1.onrender.com/mcp
+- **Health Check**: https://twiggy-0dq1.onrender.com/api/health
+- **GitHub Repo**: https://github.com/HRISHI-811/twiggy
 
 ---
 
@@ -48,7 +49,7 @@ npm start
 ### 1. Create a fresh isolated test user & Bearer token
 
 ```bash
-curl -X POST https://<your-live-url>/api/eval/token \
+curl -X POST https://twiggy-0dq1.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -70,7 +71,7 @@ Add to your MCP config (or paste directly into MCP Inspector using **Streamable 
 {
   "mcpServers": {
     "twiggy-genie": {
-      "url": "https://<your-live-url>/mcp",
+      "url": "https://twiggy-0dq1.onrender.com/mcp",
       "headers": {
         "Authorization": "Bearer <TOKEN_FROM_EVAL_ENDPOINT>"
       }
@@ -82,7 +83,7 @@ Add to your MCP config (or paste directly into MCP Inspector using **Streamable 
 ### 3. Verify with `curl`
 
 ```bash
-curl -X POST https://<your-live-url>/mcp \
+curl -X POST https://twiggy-0dq1.onrender.com/mcp \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -H "Authorization: Bearer <TOKEN>" \

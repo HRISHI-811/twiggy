@@ -170,17 +170,43 @@ export async function runGenieAgent(
 
     const maxSteps = options.maxSteps ?? 8;
     let finalText = '';
+    let activeModel = llmCfg.model;
+    const candidateModels =
+      llmCfg.provider === 'gemini' && !process.env.LLM_MODEL
+        ? [llmCfg.model, 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
+        : [llmCfg.model];
+
+    const openStream = async () => {
+      let lastErr: unknown;
+      const toTry = candidateModels.includes(activeModel)
+        ? [activeModel, ...candidateModels.filter((m) => m !== activeModel)]
+        : [activeModel];
+      for (const candidate of toTry) {
+        try {
+          const s = await openai.chat.completions.create({
+            model: candidate,
+            messages,
+            tools: openaiTools,
+            tool_choice: 'auto',
+            temperature: 0.2,
+            stream: true,
+            stream_options: { include_usage: true },
+          });
+          activeModel = candidate;
+          return s;
+        } catch (err: any) {
+          lastErr = err;
+          if (err?.status === 404 || /not found|404/i.test(String(err?.message ?? ''))) {
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw lastErr;
+    };
 
     for (let step = 0; step < maxSteps; step++) {
-      const stream = await openai.chat.completions.create({
-        model: llmCfg.model,
-        messages,
-        tools: openaiTools,
-        tool_choice: 'auto',
-        temperature: 0.2,
-        stream: true,
-        stream_options: { include_usage: true },
-      });
+      const stream = await openStream();
 
       let assistantText = '';
       const toolCallsMap = new Map<
@@ -324,7 +350,7 @@ export async function runGenieAgent(
       },
       latencyMs: Date.now() - startedAt,
       provider: llmCfg.provider,
-      model: llmCfg.model,
+      model: activeModel,
     };
   } finally {
     await mcpClient.close().catch(() => {});

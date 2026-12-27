@@ -57,7 +57,7 @@ export function getLlmConfig(): LlmConfig | null {
       provider: 'gemini',
       apiKey: process.env.GEMINI_API_KEY,
       baseURL: process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/',
-      model: process.env.LLM_MODEL || 'gemini-2.5-flash',
+      model: process.env.LLM_MODEL || 'gemini-flash-latest',
       inputCostPerMillion: 0.15,
       outputCostPerMillion: 0.6,
     };
