@@ -5,15 +5,15 @@
 ```mermaid
 flowchart LR
   User["User (Browser)"] --> UI["React + Vite Web App"]
-  Ext["Claude Desktop / Cursor / MCP Inspector"] -->|Streamable HTTP + Bearer JWT| MCP["/mcp (McpServer)"]
-  Eval["Automated Tests / Eval Runner"] -->|POST /api/eval/token| API["Express Commerce & Auth API"]
-  Eval -->|Streamable HTTP + Bearer JWT| MCP
+  Ext["Claude Desktop / Cursor / MCP Inspector"] -->|"Streamable HTTP + Bearer JWT"| MCP["/mcp (McpServer)"]
+  Eval["Automated Tests / Eval Runner"] -->|"POST /api/eval/token"| API["Express Commerce & Auth API"]
+  Eval -->|"Streamable HTTP + Bearer JWT"| MCP
 
-  UI -->|SSE /api/chat| Agent["Genie Agent (OpenAI-compat LLM)"]
-  UI -->|REST /api/*| API
-  UI -->|SSE /api/events/orders| Sim["Order Status Simulator"]
+  UI -->|"SSE /api/chat"| Agent["Genie Agent (OpenAI-compat LLM)"]
+  UI -->|"REST /api/*"| API
+  UI -->|"SSE /api/events/orders"| Sim["Order Status Simulator"]
 
-  Agent -->|Real MCP Client (InMemoryTransport)| MCP
+  Agent -->|"Real MCP Client (InMemoryTransport)"| MCP
   MCP --> Commerce["Commerce & Guardrails Core"]
   API --> Commerce
   Commerce --> DB[("SQLite (node:sqlite)")]
